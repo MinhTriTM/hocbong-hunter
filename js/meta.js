@@ -955,18 +955,23 @@ function extractJson(text) {
 /* ==========================================================================
  * GIAO THỨC KIỂM CHỨNG ĐỘC LẬP 3 TẦNG (TRIPLE-VERIFICATION ENGINE)
  * ========================================================================== */
+// Hậu tố domain chính thức: khớp theo biên nhãn (host === d hoặc host kết thúc
+// bằng "." + d), KHÔNG khớp chuỗi con — host giả mạo chứa chuỗi chính thức ở
+// giữa (vd x.edu.vn.evil.com) không được gắn nhãn cổng chính thức.
 const OFFICIAL_DOMAINS = [
-  ".gov", ".edu", ".ac.jp", ".go.jp", ".ac.kr", ".go.kr", ".edu.au", ".ac.uk",
-  ".gov.uk", ".edu.vn", ".org.vn", ".europa.eu", ".daad.de", ".campusfrance.org",
-  ".fulbright", ".chevening.org", ".studyinjapan", ".studyinkorea", ".stipendiumhungaricum",
-  ".vinuni.edu.vn", ".vingroup", ".vallet", ".amchamvietnam", ".britishcouncil",
-  ".asean", ".adb.org", ".worldbank.org", ".erasmus", ".jasso.go.jp", ".epfl.ch"
+  "gov", "edu", "ac.jp", "go.jp", "ac.kr", "go.kr", "edu.au", "ac.uk",
+  "gov.uk", "edu.vn", "org.vn", "europa.eu", "daad.de", "campusfrance.org",
+  "chevening.org", "vinuni.edu.vn", "adb.org", "worldbank.org", "jasso.go.jp", "epfl.ch"
 ];
 
 const SECONDARY_DOMAINS = [
-  "scholarships.com", "scholars4dev.com", "opportunitiescorners", "youthop.com",
+  "scholarships.com", "scholars4dev.com", "youthop.com",
   "scholarshipportal.com", "vnexpress.net", "tuoitre.vn", "thanhnien.vn", "giaoduc.net.vn"
 ];
+
+function hostMatchesDomain(host, domain) {
+  return host === domain || host.endsWith("." + domain);
+}
 
 const VerifierEngine = {
   verifyUrl(link) {
@@ -985,7 +990,20 @@ const VerifierEngine = {
       const urlObj = new URL(link.trim());
       const host = urlObj.hostname.toLowerCase();
 
-      if (host === "example.com" || host === "localhost" || host.includes("placeholder") || host.endsWith(".invalid")) {
+      // Chỉ chấp nhận http/https: scheme thực thi script/dữ liệu do đầu ra AI
+      // sinh ra không bao giờ được coi là link hợp lệ.
+      if ((urlObj.protocol !== "https:" && urlObj.protocol !== "http:") || !host) {
+        return {
+          validUrl: false,
+          tier: "fake",
+          badge: "🚫 Link không an toàn (scheme lạ)",
+          trustDelta: -50,
+          domain: host || "N/A",
+          note: "Đường dẫn dùng scheme không phải HTTP/HTTPS hoặc thiếu tên miền — đã loại bỏ."
+        };
+      }
+
+      if (host === "example.com" || host === "localhost" || host.split(".").includes("placeholder") || host.endsWith(".invalid")) {
         return {
           validUrl: false,
           tier: "fake",
@@ -996,7 +1014,7 @@ const VerifierEngine = {
         };
       }
 
-      const isOfficial = OFFICIAL_DOMAINS.some(d => host.includes(d) || host.endsWith(d));
+      const isOfficial = OFFICIAL_DOMAINS.some(d => hostMatchesDomain(host, d));
       if (isOfficial) {
         return {
           validUrl: true,
@@ -1008,7 +1026,7 @@ const VerifierEngine = {
         };
       }
 
-      const isSecondary = SECONDARY_DOMAINS.some(d => host.includes(d));
+      const isSecondary = SECONDARY_DOMAINS.some(d => hostMatchesDomain(host, d));
       if (isSecondary) {
         return {
           validUrl: true,

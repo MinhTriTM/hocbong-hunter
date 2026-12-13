@@ -76,6 +76,16 @@ function esc(s) {
   }[c]));
 }
 
+// Chỉ cho phép href http/https khi render link do AI sinh (esc không chặn scheme).
+function safeHttpUrl(link) {
+  try {
+    const u = new URL(String(link || "").trim());
+    return (u.protocol === "https:" || u.protocol === "http:") && u.hostname ? u.href : "";
+  } catch {
+    return "";
+  }
+}
+
 function getProfileFromForm() {
   return {
     level: $("level").value,
@@ -644,7 +654,7 @@ function renderFilteredResults() {
         <button type="button" class="sm-btn" onclick="selectScholarshipForStudio(${origIdx})">✍️ Soạn Thư &amp; Checklist</button>
         <button type="button" class="sm-btn" onclick="toggleCompare('${esc(key)}')">${isCompared ? "✅ Đang so sánh" : "⚖️ Chọn so sánh"}</button>
         <button type="button" class="sm-btn" onclick="toggleSaveScholarship('${esc(key)}')">${isSaved ? "⭐ Đã lưu" : "☆ Lưu yêu thích"}</button>
-        ${s.link ? `<a class="sm-btn" href="${esc(s.link)}" target="_blank" rel="noopener">🔗 Cổng chính thức (${esc(v.domain || "Mở link")}) ↗</a>` : ""}
+        ${safeHttpUrl(s.link) ? `<a class="sm-btn" href="${esc(safeHttpUrl(s.link))}" target="_blank" rel="noopener noreferrer">🔗 Mở link (${esc(v.domain || "Mở link")}) ↗</a>` : ""}
       </div>
     </div>`;
   }).join("");
